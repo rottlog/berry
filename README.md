@@ -3,6 +3,8 @@
 <img alt="berry" src="img/berry-logo.png" width=200>
 
 ### [ A berry small console file manager ]
+
+### STILL A WIP.
 </div>
 
 <hr>
