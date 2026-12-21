@@ -1,3 +1,11 @@
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200112L
+#endif
+
+#ifndef _XOPEN_SOURCE
+#define _XOPEN_SOURCE 500
+#endif
+
 #include "file.h"
 #include "util.h"
 
@@ -14,17 +22,18 @@ void get_bflist(char *dir) {
 
     DIR *dr = opendir(dir);
 
-	strlcpy(max_words, "0", sizeof(max_words));
+	strncpy(max_words, "0", sizeof(max_words));
     dir_change = FALSE;
+    f_index = 1;
     chdir(dir);
 
     int i = 1;
     while ((de = readdir(dr)) != NULL) {
       if (de->d_name[0] != '.') {
-		strlcpy(f_list[i], de->d_name, sizeof(f_list[i]));
+		strncpy(f_list[i], de->d_name, sizeof(f_list[i]));
 
 		if (strlen(de->d_name) > strlen(max_words)) {
-		  strlcpy(max_words, de->d_name, sizeof(max_words));
+		  strncpy(max_words, de->d_name, sizeof(max_words));
 		}
 
 		stat(de->d_name, &info);
@@ -32,7 +41,7 @@ void get_bflist(char *dir) {
 		  char unit[UNIT_MAX];
 		  get_unit(info.st_size, unit);
 
-		  strlcpy(f_unit[i], unit, sizeof(f_unit[i]));
+		  strncpy(f_unit[i], unit, sizeof(f_unit[i]));
 		}
 		i++;
       }
@@ -59,8 +68,8 @@ void fetch_dir() {
   }
 
   if (w_active != TRUE) {
-    stat(f_curr, &info);
     if (m_index != 1) {
+      stat(f_curr, &info);
       if (S_ISREG(info.st_mode)) {
         char cmd[PATH_MAX];
         get_info(cmd, f_curr);
@@ -88,7 +97,7 @@ void bprint_dir(int index) {
 
 	if (f_index == index) {
       bprint(CURR_H);
-      strlcpy(f_curr, f_list[index], sizeof(f_curr));
+      strncpy(f_curr, f_list[index], sizeof(f_curr));
     }
 
 	bprint("%s/%s\n", f_list[index], END_H);
@@ -101,7 +110,7 @@ void bprint_dir(int index) {
 
 	if (f_index == index) {
       bprint(CURR_H);
-      strlcpy(f_curr, f_list[index], sizeof(f_curr));
+      strncpy(f_curr, f_list[index], sizeof(f_curr));
     }
 
 	bprint("%s%*c %s%s\n", f_list[index], align, ' ', f_unit[index], END_H);
@@ -172,7 +181,7 @@ void get_unit(int st_size, char *unit) {
   else if (st_size >= 1000000 && st_size < 1000000000) snprintf(unit, UNIT_MAX, "%.1f M", (float)st_size / 1000000);
   else snprintf(unit, UNIT_MAX, "%.1f G", (float)st_size / 1000000000);
 
-  if (strlen(unit) > strlen(max_units)) strlcpy(max_units, unit, sizeof(max_units));
+  if (strlen(unit) > strlen(max_units)) strncpy(max_units, unit, sizeof(max_units));
 }
 
 void get_bdir(char *path) {
@@ -180,7 +189,7 @@ void get_bdir(char *path) {
 
   if (dr) {
     char *curr = realpath(path, NULL);
-    strlcpy(dir, curr, sizeof(dir));
+    strncpy(dir, curr, sizeof(dir));
     free(curr);
 
     dir_change = TRUE;

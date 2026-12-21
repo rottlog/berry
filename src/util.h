@@ -13,16 +13,6 @@
 #define LNK_H   "\033[96m"
 #define END_H   "\033[0m"
 
-#define QUIT  113
-#define UDIR  68
-#define SDIR  67
-#define DEL   100
-#define SEL   10
-#define REN   110
-#define ESC   27
-#define UP    65
-#define DOWN  66
-
 #define ROW   0
 #define COL   1
 

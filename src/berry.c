@@ -1,7 +1,9 @@
-#include "util.h"
-#include "file.h"
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200112L
+#endif
 
-#include <linux/limits.h>
+#include "berry.h"
+
 #include <stdio.h>
 #include <termios.h>
 #include <dirent.h>
@@ -71,6 +73,7 @@ static void get_config_file() {
   }
   if (has_config) {
     char buf[256];
+
     while (fgets(buf, 256, fp) != NULL) {
       if (strstr(buf, "[berry.config]")) config_valid = TRUE;
 
@@ -118,19 +121,19 @@ static void set_keys() {
   char c; read(STDIN_FILENO, &c, 1);
 
   switch (c) {
-  case UP:
+  case AC_UP:
     if (f_index != 1) f_index--;
     break;
-  case DOWN:
+  case AC_DOWN:
     if ((f_index + 1) != m_index) f_index++;
     break;
-  case SEL:
+  case AC_SELECT:
     check_current();
     break;
-  case SDIR:
+  case AC_SELECT_S:
     check_current();
 	break;
-  case DEL:
+  case AC_DELETE:
     if (m_index != 1) {
       struct stat info;
 
@@ -143,7 +146,7 @@ static void set_keys() {
       is_removing = TRUE;
     }
     break;
-  case REN:
+  case AC_RENAME:
     if (m_index != 1) {
       struct stat info;
 
@@ -162,17 +165,30 @@ static void set_keys() {
       is_renaming = TRUE;
     }
     break;
-  case UDIR:
+  case AC_EXECUTE:
+    if (m_index != 1) {
+      struct stat info;
+
+      stat(f_curr, &info);
+      if (info.st_mode & S_IXUSR) {
+        char sh[PATH_MAX];
+
+        snprintf(sh, sizeof(sh), "exec 2>/dev/null ./%s &", f_curr);
+        system(sh);
+      }
+    }
+    break;
+  case AC_UPPER_D:
     e_active = FALSE;
     if (strcmp(dir, "/") != 0) {
       get_bdir(strcat(dir, "/../"));
     }
     f_index = 1;
     break;
-  case ESC:
+  case AC_ESC:
     e_active = FALSE;
     break;
-  case QUIT:
+  case AC_QUIT:
     is_running = FALSE;
     break;
   }
@@ -207,10 +223,10 @@ int main(int argc, char *argv[]) {
       bexit("usage: berry [-p PATH] [-c CONFIG] [-h]\n");
       break;
     case 'p':
-      strlcpy(dir, optarg, sizeof(dir));
+      strncpy(dir, optarg, sizeof(dir));
       break;
     case 'c':
-      strlcpy(config_path, optarg, sizeof(config_path));
+      strncpy(config_path, optarg, sizeof(config_path));
       break;
     }
   }

@@ -9,12 +9,6 @@
 
 **berry** is a small console file manager that has little-to-no dependencies. there are no external libraries, it only uses the raw terminal.
 
-<div align="center">
-
-<img alt="screenshot1" src="img/screenshot1.png" width=400>
-
-</div>
-
 It takes inspiration from other terminal based file managers, such as [nnn](https://github.com/jarun/nnn) & [ranger](https://github.com/ranger/ranger).
 
 <hr>
@@ -39,8 +33,3 @@ chafa_enable = y
 editor = emacs
 emoji_enable = y
 ```
-
-
-
-
-

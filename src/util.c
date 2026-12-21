@@ -1,3 +1,7 @@
+#ifndef _XOPEN_SOURCE
+#define _XOPEN_SOURCE 500
+#endif
+
 #include "util.h"
 
 #include <stdlib.h>
@@ -49,7 +53,7 @@ void get_info(char *cmd, char *curr) {
 }
 
 void bwarn(char *msg) {
-  strlcpy(warning_msg, msg, sizeof(warning_msg));
+  strncpy(warning_msg, msg, sizeof(warning_msg));
   w_active = 1;
 }
 
@@ -58,17 +62,6 @@ void bprint(const char *fmt, ...) {
 
   va_start(ap, fmt);
   vprintf(fmt, ap);
-
-  va_end(ap);
-}
-
-void wbprint(const char *fmt, ...) {
-  va_list ap;
-
-  va_start(ap, fmt);
-  printf("\033[43;30m");
-  vprintf(fmt, ap);
-  printf("\033[0m");
 
   va_end(ap);
 }
