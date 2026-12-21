@@ -4,18 +4,18 @@
 
 #include "berry.h"
 
-#include <stdio.h>
-#include <termios.h>
 #include <dirent.h>
 #include <limits.h>
-#include <unistd.h>
+#include <pwd.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
-#include <pwd.h>
+#include <termios.h>
+#include <unistd.h>
 
-#define CONFIG_MAX  128
+#define CONFIG_MAX 128
 
 char dir[PATH_MAX] = ".";
 int dir_change = TRUE;
@@ -24,7 +24,8 @@ char f_curr[NAME_MAX];
 char f_ren[NAME_MAX];
 char f_list[INDEX_MAX][PATH_MAX];
 char f_unit[INDEX_MAX][NAME_MAX];
-int f_index = 1; int m_index = 1;
+int f_index = 1;
+int m_index = 1;
 
 char host[HOST_NAME_MAX];
 char user[LOGIN_NAME_MAX];
@@ -35,19 +36,22 @@ char max_units[NAME_MAX];
 char editor[PATH_MAX];
 char bar[PATH_MAX];
 
-char execute_cmd[PATH_MAX]; int e_active;
-char warning_msg[1024]; int w_active;
+char execute_cmd[PATH_MAX];
+int e_active;
+char warning_msg[1024];
+int w_active;
 
-char config_path[PATH_MAX]; int config_valid;
+char config_path[PATH_MAX];
+int config_valid;
 
-int has_editor  = FALSE;
-int has_chafa   = FALSE;
-int has_config  = FALSE;
-int has_emoji   = FALSE;
+int has_editor = FALSE;
+int has_chafa = FALSE;
+int has_config = FALSE;
+int has_emoji = FALSE;
 
 int is_removing = FALSE;
 int is_renaming = FALSE;
-int is_running  = TRUE;
+int is_running = TRUE;
 
 static void init();
 static void set_keys();
@@ -75,11 +79,14 @@ static void get_config_file() {
     char buf[256];
 
     while (fgets(buf, 256, fp) != NULL) {
-      if (strstr(buf, "[berry.config]")) config_valid = TRUE;
+      if (strstr(buf, "[berry.config]"))
+        config_valid = TRUE;
 
       if (config_valid) {
-        if (strstr(buf, "chafa_enable = y")) has_chafa = TRUE;
-        else if (strstr(buf, "emoji_enable = y")) has_emoji = TRUE;
+        if (strstr(buf, "chafa_enable = y"))
+          has_chafa = TRUE;
+        else if (strstr(buf, "emoji_enable = y"))
+          has_emoji = TRUE;
         else if (strstr(buf, "editor = ")) {
           sscanf(buf + strlen("editor = "), "%s", editor);
           has_editor = TRUE;
@@ -98,7 +105,8 @@ static void init() {
     bprint(CLEAR_H);
     get_bflist(dir);
 
-    if (e_active) system(execute_cmd);
+    if (e_active)
+      system(execute_cmd);
 
     bprint(CURHI_H);
 
@@ -109,7 +117,7 @@ static void init() {
       w_active = FALSE;
     }
 
-    move_cursor(f_index+1);
+    move_cursor(f_index + 1);
     set_keys();
   }
 
@@ -118,21 +126,24 @@ static void init() {
 }
 
 static void set_keys() {
-  char c; read(STDIN_FILENO, &c, 1);
+  char c;
+  read(STDIN_FILENO, &c, 1);
 
   switch (c) {
   case AC_UP:
-    if (f_index != 1) f_index--;
+    if (f_index != 1)
+      f_index--;
     break;
   case AC_DOWN:
-    if ((f_index + 1) != m_index) f_index++;
+    if ((f_index + 1) != m_index)
+      f_index++;
     break;
   case AC_SELECT:
     check_current();
     break;
   case AC_SELECT_S:
     check_current();
-	break;
+    break;
   case AC_DELETE:
     if (m_index != 1) {
       struct stat info;
@@ -154,7 +165,9 @@ static void set_keys() {
       bprint("\033[2K%sRename to: ", DIR_H);
 
       char buf[NAME_MAX];
-      reset_ui(); scanf("%s", f_ren); init_ui();
+      reset_ui();
+      scanf("%s", f_ren);
+      init_ui();
       stat(f_curr, &info);
       if (S_ISDIR(info.st_mode)) {
         bwarn("Are you sure you want to rename this directory? [ENTER]");
@@ -204,12 +217,12 @@ static void check_current() {
       check_dir();
     } else if (ext != NULL && ((strcmp(ext, ".png") == 0) || (strcmp(ext, ".webp") == 0) || (strcmp(ext, ".jpg") == 0) || (strcmp(ext, ".jpeg") == 0)) && is_removing != TRUE && is_renaming != TRUE) {
       if (has_chafa != FALSE && !(system("which chafa > /dev/null 2>&1"))) {
-		snprintf(execute_cmd, sizeof(execute_cmd), "chafa -s %dx%d --align right '%s'", get_ws(COL) / 2, get_ws(ROW) / 2, f_curr);
-		e_active = TRUE;
+        snprintf(execute_cmd, sizeof(execute_cmd), "chafa -s %dx%d --align right '%s'", get_ws(COL) / 2, get_ws(ROW) / 2, f_curr);
+        e_active = TRUE;
       } else {
-		bwarn("Could not find chafa. [see 'berry -h' to learn how to set it.]");
+        bwarn("Could not find chafa. [see 'berry -h' to learn how to set it.]");
       }
-	} else if (S_ISREG(info.st_mode)) {
+    } else if (S_ISREG(info.st_mode)) {
       check_file();
     }
   }
