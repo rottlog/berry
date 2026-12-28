@@ -1,13 +1,8 @@
-#ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 200112L
-#endif
-
 #ifndef _XOPEN_SOURCE
 #define _XOPEN_SOURCE 500
 #endif
 
-#include "file.h"
-#include "util.h"
+#include "berry.h"
 
 #include <dirent.h>
 #include <stdlib.h>
@@ -15,25 +10,28 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-void get_bflist(char *dir) {
-  if (dir_change != FALSE) {
+static int max_words;
+static int max_units;
+
+void get_bflist() {
+  if (berry.dir_change) {
     struct dirent *de;
     struct stat info;
 
-    DIR *dr = opendir(dir);
+    DIR *dr = opendir(berry.dir);
 
-    strncpy(max_words, "0", sizeof(max_words));
-    dir_change = FALSE;
-    f_index = 1;
-    chdir(dir);
+    berry.dir_change = FALSE;
+    berry.index = 1;
+
+    chdir(berry.dir);
 
     int i = 1;
     while ((de = readdir(dr)) != NULL) {
       if (de->d_name[0] != '.') {
-        strncpy(f_list[i], de->d_name, sizeof(f_list[i]));
+        strncpy(berry.list[i], de->d_name, sizeof(berry.list[i]));
 
-        if (strlen(de->d_name) > strlen(max_words)) {
-          strncpy(max_words, de->d_name, sizeof(max_words));
+        if (strlen(de->d_name) > max_words) {
+          max_words = strlen(de->d_name);
         }
 
         stat(de->d_name, &info);
@@ -41,43 +39,43 @@ void get_bflist(char *dir) {
           char unit[UNIT_MAX];
           get_unit(info.st_size, unit);
 
-          strncpy(f_unit[i], unit, sizeof(f_unit[i]));
+          strncpy(berry.unit[i], unit, sizeof(berry.unit[i]));
         }
         i++;
       }
     }
-    m_index = i;
+    berry.index_max = i;
 
     closedir(dr);
     fetch_dir();
 
     bwarn("Loaded directory.");
-  } else
+  } else {
     fetch_dir();
+  }
 }
 
 void fetch_dir() {
   struct stat info;
 
-  bprint("%s%s@%s", USER_H, user, host);
-  bprint("%s%s %s%s\n", BOLD_H, DIR_H, dir, END_H);
-  for (int i = 1; i < m_index; i++) {
-    if ((m_index < (get_ws(ROW) - 1)) ||
-        (i >= f_index && i < f_index + (get_ws(ROW) - 2))) {
+  bprint("%s%s%s%s\n", BOLD_H, DIR_H, berry.dir, END_H);
+  for (int i = 1; i < berry.index_max; i++) {
+    if ((berry.index_max < (get_ws(ROW) - 1)) || (i >= berry.index && i < berry.index + (get_ws(ROW) - 2))) {
       bprint_dir(i);
     }
   }
 
-  if (w_active != TRUE) {
-    if (m_index != 1) {
-      stat(f_curr, &info);
+  if (!status.warning) {
+    char bar[PATH_MAX + 256];
+    if (berry.index != 1) {
+      stat(berry.curr, &info);
       if (S_ISREG(info.st_mode)) {
         char cmd[PATH_MAX];
-        get_info(cmd, f_curr);
+        get_info(cmd, berry.curr);
 
-        snprintf(bar, sizeof(bar), "%d/%d %s", f_index, m_index - 1, cmd);
+        snprintf(bar, sizeof(bar), "%d/%d %s", berry.index, berry.index_max - 1, cmd);
       } else {
-        snprintf(bar, sizeof(bar), "%d/%d %s", f_index, m_index - 1, f_curr);
+        snprintf(bar, sizeof(bar), "%d/%d %s", berry.index, berry.index_max - 1, berry.curr);
       }
     } else {
       snprintf(bar, sizeof(bar), "Empty.");
@@ -89,96 +87,92 @@ void fetch_dir() {
 void bprint_dir(int index) {
   struct stat info;
 
-  stat(f_list[index], &info);
+  stat(berry.list[index], &info);
   if (S_ISDIR(info.st_mode)) {
 
-    lstat(f_list[index], &info);
+    lstat(berry.list[index], &info);
     if (S_ISLNK(info.st_mode))
-      has_emoji ? bprint("⛓ %s", LNKD_H) : bprint(LNKD_H);
+      berry.emoji ? bprint("⛓ %s", LNKD_H) : bprint(LNKD_H);
     else
-      has_emoji ? bprint("📁%s", DIR_H) : bprint(DIR_H);
-
-    if (f_index == index) {
+      berry.emoji ? bprint("📁%s", DIR_H) : bprint(DIR_H);
+    
+    if (berry.index == index) {
       bprint(CURR_H);
-      strncpy(f_curr, f_list[index], sizeof(f_curr));
+      strncpy(berry.curr, berry.list[index], NAME_MAX);
     }
 
-    bprint("%s/%s\n", f_list[index], END_H);
+    bprint("%s/%s\n", berry.list[index], END_H);
   } else {
-    int align = (strlen(max_words) - strlen(f_list[index])) + (strlen(max_units) - strlen(f_unit[index]));
+    int align = (max_words - strlen(berry.list[index])) +
+                (max_units - strlen(berry.unit[index]));
 
-    lstat(f_list[index], &info);
+    lstat(berry.list[index], &info);
     if (S_ISLNK(info.st_mode))
-      has_emoji ? bprint("🔗%s", LNK_H) : bprint(LNK_H);
+      berry.emoji ? bprint("🔗%s", LNK_H) : bprint(LNK_H);
     else if (info.st_mode & S_IXUSR)
-      has_emoji ? bprint("⚙ %s", USER_H) : bprint(USER_H);
+      berry.emoji ? bprint("⚙ %s", USER_H) : bprint(USER_H);
     else
-      has_emoji ? bprint("📄") : NULL;
-
-    if (f_index == index) {
+      berry.emoji ? bprint("📄") : NULL;
+    
+    if (berry.index == index) {
       bprint(CURR_H);
-      strncpy(f_curr, f_list[index], sizeof(f_curr));
+      strncpy(berry.curr, berry.list[index], NAME_MAX);
     }
 
-    bprint("%s%*c %s%s\n", f_list[index], align, ' ', f_unit[index], END_H);
-  }
-}
-
-void check_dir() {
-  if (is_removing != TRUE && is_renaming != TRUE) {
-    if (access(f_curr, R_OK) == 0) {
-      get_bdir(f_curr);
-      f_index = 1;
-    } else {
-      bwarn("Permission denied.");
-    }
-  } else if (is_removing != FALSE) {
-    if (rmdir(f_curr) == 0) {
-      dir_change = TRUE;
-    } else {
-      bwarn("Could not remove directory.");
-    }
-    is_removing = FALSE;
-  } else if (is_renaming != FALSE) {
-    if ((rename(f_curr, f_ren) == 0)) {
-      dir_change = TRUE;
-    } else {
-      bwarn("Could not rename directory.");
-    }
-    is_renaming = FALSE;
+    bprint("%s%s\n", berry.list[index], END_H);
   }
 }
 
 void check_file() {
-  if (e_active != TRUE && is_removing != TRUE && is_renaming != TRUE) {
-    if (has_editor) {
-      snprintf(execute_cmd, sizeof(execute_cmd), "%s %s", editor, f_curr);
-      e_active = TRUE;
+  struct stat info;
+
+  stat(berry.curr, &info);
+  if (!status.executing && !status.removing && !status.renaming) {
+    if (S_ISDIR(info.st_mode)) {
+      if (access(berry.curr, R_OK) == 0) {
+        get_bdir(berry.curr);
+        berry.index = 1;
+      } else {
+        bwarn("Permission denied.");
+      }
     } else {
-      bwarn("Could not find editor. [see 'berry -h' to learn how to set it.]");
+      if (berry.editor) {
+        snprintf(berry.exec_cmd, PATH_MAX, "%s %s", berry.editor_name, berry.curr);
+        status.executing = TRUE;
+      } else {
+        bwarn("Could not find editor. [see 'berry -h' to learn how to set it.]");
+      }
     }
   } else {
-    if (is_removing != FALSE) {
-      FILE *fp;
-
-      if ((fp = fopen(f_curr, "w"))) {
-        remove(f_curr);
-        fclose(fp);
-
-        dir_change = TRUE;
+    if (status.removing) {
+      if (S_ISDIR(info.st_mode)) {
+        if (rmdir(berry.curr) == 0) {
+          berry.dir_change = TRUE;
+        } else {
+          bwarn("Could not remove directory.");
+        }
       } else {
-        bwarn("Could not delete file.");
+        FILE *fp;
+
+        if ((fp = fopen(berry.curr, "r"))) {
+          if (remove(berry.curr) == 0)
+            berry.dir_change = TRUE;
+
+          fclose(fp);
+        } else {
+          bwarn("Could not delete file.");
+        }
       }
-      is_removing = FALSE;
-    } else if (is_renaming != FALSE) {
-      if ((rename(f_curr, f_ren) == 0)) {
-        dir_change = TRUE;
+      status.removing = FALSE;
+    } else if (status.renaming) {
+      if ((rename(berry.curr, berry.ren) == 0)) {
+        berry.dir_change = TRUE;
       } else {
-        bwarn("Could not rename file.");
+        bwarn("Could not rename.");
       }
-      is_renaming = FALSE;
+      status.renaming = FALSE;
     }
-    e_active = FALSE;
+    status.executing = FALSE;
   }
 }
 
@@ -192,19 +186,19 @@ void get_unit(int st_size, char *unit) {
   else
     snprintf(unit, UNIT_MAX, "%.1f G", (float)st_size / 1000000000);
 
-  if (strlen(unit) > strlen(max_units))
-    strncpy(max_units, unit, sizeof(max_units));
+  if (strlen(unit) > max_units)
+    max_units = strlen(unit);
 }
 
 void get_bdir(char *path) {
-  DIR *dr = opendir(dir);
+  DIR *dr = opendir(path);
 
   if (dr) {
     char *curr = realpath(path, NULL);
-    strncpy(dir, curr, sizeof(dir));
+    strncpy(berry.dir, curr, PATH_MAX);
     free(curr);
 
-    dir_change = TRUE;
+    berry.dir_change = TRUE;
 
     closedir(dr);
   } else {

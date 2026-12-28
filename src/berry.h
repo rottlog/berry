@@ -1,7 +1,39 @@
 #include <limits.h>
 
 #include "util.h"
-#include "file.h"
+
+#define INDEX_MAX  (1 << 14)
+#define CONFIG_MAX 128
+#define UNIT_MAX   256
+
+typedef struct {
+  char dir[PATH_MAX];
+  char ren[NAME_MAX];
+  char curr[NAME_MAX];
+  int dir_change;
+  int index;
+  int index_max;
+  char list[PATH_MAX][NAME_MAX];
+  char unit[PATH_MAX][NAME_MAX];
+  int emoji;
+  int chafa;
+  int editor;
+  char editor_name[NAME_MAX];
+  char exec_cmd[PATH_MAX];
+  char warn_msg[PATH_MAX];
+} Berry;
+
+extern Berry berry;
+
+typedef struct {
+  int executing;
+  int warning;
+  int removing;
+  int renaming;
+  int running;
+} Status;
+
+extern Status status;
 
 enum keys {
   /* Alphabet Keys */
@@ -54,8 +86,10 @@ enum actions {
   AC_DOWN     = KEY_ARROW_DOWN
 };
 
-#define ROW   0
-#define COL   1
-
-#define TRUE  1
-#define FALSE 0
+void bwarn(char *msg);
+void fetch_dir();
+void check_file();
+void bprint_dir(int index);
+void get_bflist();
+void get_bdir(char *path);
+void get_unit(int st_size, char *unit);

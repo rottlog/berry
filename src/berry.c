@@ -15,43 +15,16 @@
 #include <termios.h>
 #include <unistd.h>
 
-#define CONFIG_MAX 128
+Berry berry;
+Status status;
 
-char dir[PATH_MAX] = ".";
-int dir_change = TRUE;
+typedef struct {
+  char path[PATH_MAX];
+  int valid;
+  int has;
+} Config;
 
-char f_curr[NAME_MAX];
-char f_ren[NAME_MAX];
-char f_list[INDEX_MAX][PATH_MAX];
-char f_unit[INDEX_MAX][NAME_MAX];
-int f_index = 1;
-int m_index = 1;
-
-char host[HOST_NAME_MAX];
-char user[LOGIN_NAME_MAX];
-
-char max_words[NAME_MAX];
-char max_units[NAME_MAX];
-
-char editor[PATH_MAX];
-char bar[PATH_MAX];
-
-char execute_cmd[PATH_MAX];
-int e_active;
-char warning_msg[1024];
-int w_active;
-
-char config_path[PATH_MAX];
-int config_valid;
-
-int has_editor = FALSE;
-int has_chafa = FALSE;
-int has_config = FALSE;
-int has_emoji = FALSE;
-
-int is_removing = FALSE;
-int is_renaming = FALSE;
-int is_running = TRUE;
+static Config config;
 
 static void init();
 static void set_keys();
@@ -61,9 +34,9 @@ static void get_config_file();
 static void get_config_file() {
   FILE *fp;
 
-  if (strlen(config_path) != 0) {
-    if ((fp = fopen(config_path, "r"))) {
-      has_config = TRUE;
+  if (strlen(config.path) != 0) {
+    if ((fp = fopen(config.path, "r"))) {
+      config.has = TRUE;
     } else {
       bexit("Could not find configuration file.\n");
     }
@@ -72,24 +45,24 @@ static void get_config_file() {
     char *home = passwdEnt->pw_dir;
 
     if ((fp = fopen(strcat(home, "/.config/berry/config"), "r"))) {
-      has_config = TRUE;
+      config.has = TRUE;
     }
   }
-  if (has_config) {
+  if (config.has) {
     char buf[256];
 
     while (fgets(buf, 256, fp) != NULL) {
       if (strstr(buf, "[berry.config]"))
-        config_valid = TRUE;
+        config.valid = TRUE;
 
-      if (config_valid) {
+      if (config.valid) {
         if (strstr(buf, "chafa_enable = y"))
-          has_chafa = TRUE;
+          berry.chafa = TRUE;
         else if (strstr(buf, "emoji_enable = y"))
-          has_emoji = TRUE;
+          berry.emoji = TRUE;
         else if (strstr(buf, "editor = ")) {
-          sscanf(buf + strlen("editor = "), "%s", editor);
-          has_editor = TRUE;
+          sscanf(buf + strlen("editor = "), "%s", berry.editor_name);
+          berry.editor = TRUE;
         }
       }
     }
@@ -101,23 +74,26 @@ static void get_config_file() {
 static void init() {
   init_ui();
 
-  while (is_running) {
-    bprint(CLEAR_H);
-    get_bflist(dir);
+  status.running = TRUE;
 
-    if (e_active)
-      system(execute_cmd);
+  while (status.running) {
+    bprint(CLEAR_H);
+
+    get_bflist();
+
+    if (status.executing)
+      system(berry.exec_cmd);
 
     bprint(CURHI_H);
 
-    if (w_active) {
+    if (status.warning) {
       move_cursor(get_ws(ROW));
 
-      bprint("%s%s%s%s", BOLD_H, DIR_H, warning_msg, END_H);
-      w_active = FALSE;
+      bprint("%s%s%s%s", BOLD_H, DIR_H, berry.warn_msg, END_H);
+      status.warning = FALSE;
     }
 
-    move_cursor(f_index + 1);
+    move_cursor(berry.index + 1);
     set_keys();
   }
 
@@ -131,12 +107,12 @@ static void set_keys() {
 
   switch (c) {
   case AC_UP:
-    if (f_index != 1)
-      f_index--;
+    if (berry.index != 1)
+      berry.index--;
     break;
   case AC_DOWN:
-    if ((f_index + 1) != m_index)
-      f_index++;
+    if ((berry.index + 1) != berry.index_max)
+      berry.index++;
     break;
   case AC_SELECT:
     check_current();
@@ -145,64 +121,62 @@ static void set_keys() {
     check_current();
     break;
   case AC_DELETE:
-    if (m_index != 1) {
+    if (berry.index != 1) {
       struct stat info;
 
-      stat(f_curr, &info);
+      stat(berry.curr, &info);
       if (S_ISDIR(info.st_mode)) {
         bwarn("Are you sure you want to delete this directory? [ENTER]");
       } else {
         bwarn("Are you sure you want to delete this file? [ENTER]");
       }
-      is_removing = TRUE;
+      status.removing = TRUE;
     }
     break;
   case AC_RENAME:
-    if (m_index != 1) {
+    if (berry.index_max != 1) {
       struct stat info;
 
       move_cursor(get_ws(ROW));
       bprint("\033[2K%sRename to: ", DIR_H);
 
-      char buf[NAME_MAX];
       reset_ui();
-      scanf("%s", f_ren);
+      scanf("%s", berry.ren);
       init_ui();
-      stat(f_curr, &info);
+      stat(berry.curr, &info);
       if (S_ISDIR(info.st_mode)) {
         bwarn("Are you sure you want to rename this directory? [ENTER]");
       } else {
         bwarn("Are you sure you want to rename this file? [ENTER]");
       }
 
-      is_renaming = TRUE;
+      status.renaming = TRUE;
     }
     break;
   case AC_EXECUTE:
-    if (m_index != 1) {
+    if (berry.index_max != 1) {
       struct stat info;
 
-      stat(f_curr, &info);
+      stat(berry.curr, &info);
       if (info.st_mode & S_IXUSR) {
         char sh[PATH_MAX];
-
-        snprintf(sh, sizeof(sh), "exec 2>/dev/null ./%s &", f_curr);
+        snprintf(sh, sizeof(sh), "exec 2>/dev/null ./%s", berry.curr);
         system(sh);
       }
     }
     break;
   case AC_UPPER_D:
-    e_active = FALSE;
-    if (strcmp(dir, "/") != 0) {
-      get_bdir(strcat(dir, "/../"));
+    status.executing = FALSE;
+    if (strcmp(berry.dir, "/") != 0) {
+      get_bdir(strcat(berry.dir, "/../"));
     }
-    f_index = 1;
+    berry.index = 1;
     break;
   case AC_ESC:
-    e_active = FALSE;
+    status.executing = FALSE;
     break;
   case AC_QUIT:
-    is_running = FALSE;
+    status.running = FALSE;
     break;
   }
 }
@@ -210,15 +184,15 @@ static void set_keys() {
 static void check_current() {
   struct stat info;
 
-  const char *ext = strrchr(f_curr, '.');
-  stat(f_curr, &info);
-  if (m_index != 1) {
+  const char *ext = strrchr(berry.curr, '.');
+  stat(berry.curr, &info);
+  if (berry.index_max != 1) {
     if (S_ISDIR(info.st_mode)) {
-      check_dir();
-    } else if (ext != NULL && ((strcmp(ext, ".png") == 0) || (strcmp(ext, ".webp") == 0) || (strcmp(ext, ".jpg") == 0) || (strcmp(ext, ".jpeg") == 0)) && is_removing != TRUE && is_renaming != TRUE) {
-      if (has_chafa != FALSE && !(system("which chafa > /dev/null 2>&1"))) {
-        snprintf(execute_cmd, sizeof(execute_cmd), "chafa -s %dx%d --align right '%s'", get_ws(COL) / 2, get_ws(ROW) / 2, f_curr);
-        e_active = TRUE;
+      check_file();
+    } else if (ext != NULL && ((strcmp(ext, ".png") == 0) || (strcmp(ext, ".webp") == 0) || (strcmp(ext, ".jpg") == 0) || (strcmp(ext, ".jpeg") == 0)) && !status.removing && !status.renaming) {
+      if (!berry.chafa && !(system("which chafa > /dev/null 2>&1"))) {
+        snprintf(berry.exec_cmd, PATH_MAX, "chafa -s %dx%d --align right '%s'", get_ws(COL) / 2, get_ws(ROW) / 2, berry.curr);
+        status.executing = TRUE;
       } else {
         bwarn("Could not find chafa. [see 'berry -h' to learn how to set it.]");
       }
@@ -226,6 +200,11 @@ static void check_current() {
       check_file();
     }
   }
+}
+
+void bwarn(char *msg) {
+  strncpy(berry.warn_msg, msg, sizeof(berry.warn_msg));
+  status.warning = TRUE;
 }
 
 int main(int argc, char *argv[]) {
@@ -236,20 +215,23 @@ int main(int argc, char *argv[]) {
       bexit("usage: berry [-p PATH] [-c CONFIG] [-h]\n");
       break;
     case 'p':
-      strncpy(dir, optarg, sizeof(dir));
+      strncpy(berry.dir, optarg, sizeof(berry.dir));
       break;
     case 'c':
-      strncpy(config_path, optarg, sizeof(config_path));
+      strncpy(config.path, optarg, sizeof(config.path));
       break;
     }
   }
 
-  get_bdir(dir);
-
-  getlogin_r(user, sizeof(user));
-  gethostname(host, sizeof(host));
+  if (strlen(berry.dir) == 0)
+    get_bdir(".");
+  else
+    get_bdir(berry.dir);
 
   get_config_file();
+
+  berry.index = 1;
+  berry.index_max = 1;
 
   init();
 }

@@ -4,6 +4,7 @@
 
 #include "util.h"
 
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -15,6 +16,7 @@ void init_ui() {
   tcgetattr(STDIN_FILENO, &ui);
   ui.c_lflag &= ~(ICANON | ECHO);
   tcsetattr(STDIN_FILENO, TCSANOW, &ui);
+  signal(SIGINT, SIG_IGN);
 }
 
 void reset_ui() {
@@ -22,6 +24,7 @@ void reset_ui() {
   tcgetattr(STDIN_FILENO, &ui);
   ui.c_lflag |= (ICANON | ECHO);
   tcsetattr(STDIN_FILENO, TCSANOW, &ui);
+  signal(SIGINT, SIG_DFL);
 }
 
 void move_cursor(int index) {
@@ -32,11 +35,10 @@ void move_cursor(int index) {
 int get_ws(int v) {
   struct winsize ws;
   ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws);
-  if (v != 1) {
+  if (v != 1)
     return ws.ws_row;
-  } else {
+  else
     return ws.ws_col;
-  }
 }
 
 void get_info(char *cmd, char *curr) {
@@ -50,11 +52,6 @@ void get_info(char *cmd, char *curr) {
   cmd[strcspn(cmd, "\n")] = 0;
 
   pclose(fp);
-}
-
-void bwarn(char *msg) {
-  strncpy(warning_msg, msg, sizeof(warning_msg));
-  w_active = 1;
 }
 
 void bprint(const char *fmt, ...) {
